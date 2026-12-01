@@ -5,6 +5,10 @@ scanned from real life.
 
 Started 2026-12-01 on Fathom (Quest 3, Termux).
 
+**Scan Day checklist:** https://drakfyre.github.io/BattleBrian/ (how to shoot people,
+set up a Windows PC, and run the scripts). Download the Windows script directly:
+https://drakfyre.github.io/BattleBrian/recon.ps1
+
 ## Pipeline
 
 1. **Capture** (phones). See [CAPTURE.md](CAPTURE.md). This step decides scan quality more than any software.
@@ -33,8 +37,9 @@ step 4. Both tracks can run side by side.
 - `scans/<name>/` raw photos/videos + reconstruction output (large; not committed)
 - `characters/<name>/` cleaned, rigged game-ready models
 - `moves/` recorded and authored animations
-- `tools/` pipeline scripts
-- `docs/` notes
+- `tools/recon.sh` pipeline for Termux/Linux; `tools/windows/recon.ps1` for Windows (official COLMAP/OpenMVS builds, NVIDIA GPU if present)
+- `page/` Scan Day page source; `python3 page/build_page.py` builds `docs/` (GitHub Pages) and the artifact copy
+- `docs/` the published GitHub Pages site (generated, don't edit by hand)
 
 ## Tools installed on Fathom (2026-12-01)
 

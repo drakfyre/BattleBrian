@@ -151,7 +151,7 @@ footer{border-top:1px solid var(--line)}
     <li><input type="checkbox" id="c2"><label for="c2">Make a folder <code>C:\BattleBrian</code> with <code>tools\colmap</code> and <code>tools\openmvs</code> inside</label></li>
     <li><input type="checkbox" id="c3"><label for="c3">COLMAP 4.2.1 → unzip into <code>tools\colmap</code>: <a href="https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-cuda.zip">NVIDIA version</a> or <a href="https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-nocuda.zip">other cards</a></label></li>
     <li><input type="checkbox" id="c4"><label for="c4">OpenMVS 2.4.0 → unzip into <code>tools\openmvs</code>: <a href="https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64_CUDA.7z">NVIDIA version (.7z)</a> or <a href="https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip">other cards</a>. Windows 11 opens .7z itself; on Windows 10 use 7-Zip.</label></li>
-    <li><input type="checkbox" id="c5"><label for="c5">Copy the script below into Notepad and save it as <code>C:\BattleBrian\recon.ps1</code> (set "Save as type" to All files, or it becomes recon.ps1.txt)</label></li>
+    <li><input type="checkbox" id="c5"><label for="c5">{{DOWNLOAD_STEP}}Copy the script below into Notepad and save it as <code>C:\BattleBrian\recon.ps1</code> (set "Save as type" to All files, or it becomes recon.ps1.txt)</label></li>
     <li><input type="checkbox" id="c6"><label for="c6">Optional, worth trying too: <a href="https://www.realityscan.com/">RealityScan</a> desktop (Epic). Free for individuals last we knew; check the licence when downloading. Needs NVIDIA.</label></li>
    </ul>
   </div>
@@ -226,7 +226,7 @@ footer{border-top:1px solid var(--line)}
   </div>
   <details>
    <summary>recon.ps1 (the whole script)</summary>
-   <p><button class="btn" id="copy" type="button">Copy script</button> <span id="copied" class="small" aria-live="polite"></span></p>
+   <p>{{DOWNLOAD}}<button class="btn" id="copy" type="button">Copy script</button> <span id="copied" class="small" aria-live="polite"></span></p>
 <pre><code id="script">{{SCRIPT}}</code></pre>
   </details>
  </div>
