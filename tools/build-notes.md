@@ -85,3 +85,7 @@ Note: uint64 Mats now use OpenCV 5's native CV_64U rather than OpenMVS's 64F map
   texture atlas of a test reconstruction, then instrumenting the CG solve (RHS was all NaN).
 
 Patched OpenMVS tree is `~/src/openMVS` (`git diff` there shows all changes).
+
+## Patches
+
+`tools/patches/` holds `git diff`s of the three source trees, the timeb.h shim and the gflags/Ceres CMake shims (tarball), so the build can be redone from fresh clones.

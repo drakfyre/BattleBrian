@@ -1,0 +1,85 @@
+diff --git a/libs/Common/EventQueue.cpp b/libs/Common/EventQueue.cpp
+index 82f835b..fccfa41 100644
+--- a/libs/Common/EventQueue.cpp
++++ b/libs/Common/EventQueue.cpp
+@@ -80,7 +80,7 @@ bool EventQueue::IsEmpty() const
+ 	return m_events.IsEmpty();
+ }
+ 
+-uint_t EventQueue::GetSize() const
++SEACAVE::uint_t EventQueue::GetSize() const
+ {
+ 	Lock l(m_cs);
+ 	return m_events.GetSize();
+diff --git a/libs/Common/Log.cpp b/libs/Common/Log.cpp
+index c229315..36f749a 100644
+--- a/libs/Common/Log.cpp
++++ b/libs/Common/Log.cpp
+@@ -414,7 +414,7 @@ void LogConsole::Open()
+ {
+ 	if (IsOpen())
+ 		return;
+-	++m_fileIn;
++	m_fileIn = (StreamHandle)((char*)m_fileIn + 1); // bionic: FILE is incomplete
+ 	// register with our log system
+ 	GET_LOG().RegisterListener(DELEGATEBINDCLASS(Log::ClbkRecordMsg, &LogConsole::Record, this));
+ }
+@@ -425,7 +425,7 @@ void LogConsole::Close()
+ 		return;
+ 	// unregister with our log system
+ 	GET_LOG().UnregisterListener(DELEGATEBINDCLASS(Log::ClbkRecordMsg, &LogConsole::Record, this));
+-	--m_fileIn;
++	m_fileIn = (StreamHandle)((char*)m_fileIn - 1);
+ }
+ 
+ void LogConsole::Record(const String& msg)
+diff --git a/libs/Common/Types.inl b/libs/Common/Types.inl
+index 765db20..c26e948 100644
+--- a/libs/Common/Types.inl
++++ b/libs/Common/Types.inl
+@@ -111,7 +111,7 @@ INT_TYPE cvRANSACUpdateNumIters(REAL_TYPE p, REAL_TYPE ep, INT_TYPE modelPoints,
+ 
+ namespace cv {
+ 
+-#if CV_MAJOR_VERSION > 2
++#if CV_MAJOR_VERSION > 2 && CV_MAJOR_VERSION < 5 // OpenCV 5 defines DataType<unsigned>
+ template<> class DataType<unsigned>
+ {
+ public:
+@@ -127,7 +127,7 @@ public:
+ 	};
+ };
+ #else
+-#if CV_MINOR_VERSION < 4
++#if CV_MAJOR_VERSION < 5 && CV_MINOR_VERSION < 4
+ template<typename _Tp, typename _AccTp> static inline
+ _AccTp normL2Sqr(const _Tp* a, int n)
+ {
+@@ -147,7 +147,7 @@ _AccTp normL2Sqr(const _Tp* a, int n)
+ }
+ #endif
+ 
+-#if CV_MINOR_VERSION < 4 || CV_SUBMINOR_VERSION < 11
++#if CV_MAJOR_VERSION < 5 && (CV_MINOR_VERSION < 4 || CV_SUBMINOR_VERSION < 11)
+ // Convenience creation functions. In the far future, there may be variadic templates here.
+ template<typename T>
+ Ptr<T> makePtr()
+@@ -1558,7 +1558,9 @@ DEFINE_CVDATADEPTH(SEACAVE::cuint32_t)
+ // define specialized cv:DataType<>
+ DEFINE_CVDATATYPE(SEACAVE::hfloat)
+ DEFINE_CVDATATYPE(SEACAVE::cuint32_t)
++#if CV_MAJOR_VERSION < 5 // OpenCV 5 has native DataType<uint64_t>
+ DEFINE_GENERIC_CVDATATYPE(uint64_t,double)
++#endif
+ /*----------------------------------------------------------------*/
+ DEFINE_CVDATATYPE(SEACAVE::Point2i)
+ DEFINE_CVDATATYPE(SEACAVE::Point2hf)
+@@ -2398,7 +2400,7 @@ template <typename TYPE>
+ template <typename SAMPLER, typename INTERTYPE>
+ INTERTYPE TImage<TYPE>::sample(const SAMPLER& sampler, const TPoint2<typename SAMPLER::Type>& pt) const
+ {
+-	return Sampler::Sample< INTERTYPE, INTERTYPE, TImage<TYPE>, SAMPLER, TPoint2<typename SAMPLER::Type> >(*this, sampler, pt);
++	return Sampler::Sample< TYPE, INTERTYPE, TImage<TYPE>, SAMPLER, TPoint2<typename SAMPLER::Type> >(*this, sampler, pt);
+ }
+ 
+ // convert color image to gray
