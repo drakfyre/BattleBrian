@@ -38,6 +38,15 @@ step 4. Both tracks can run side by side.
 
 ## Tools installed on Fathom (2026-12-01)
 
-- COLMAP 4.2.1 and OpenMVS 2.4.0, built from source in `~/src` (see `tools/build-notes.md`)
+- COLMAP 4.2.1 (`colmap`) and OpenMVS 2.4.0 (`$PREFIX/bin/OpenMVS/*`), built from source in `~/src`
+  with several Termux/OpenCV 5 patches plus one upstream texture-bug fix (see `tools/build-notes.md`)
 - exiftool, ffmpeg, ImageMagick, OpenCV (Python), trimesh, scipy, Pillow, CGAL, assimp
 - Blender 5.2 (already there), Godot 4.7
+
+## Verified (2026-12-01)
+
+`tools/testdata/make_testset.py` renders a textured test object from 26 angles (headless Blender).
+`tools/recon.sh scans/_testobject2/images scans/_testobject3 --fast` → all 26 cameras placed
+(0.28 px error), upright, 36k-face textured GLB in ~11 min on Fathom (3 threads).
+Lesson from the first try: smooth low-contrast surfaces gave ~177 features/image and COLMAP
+couldn't start at all; crisp texture gave ~4,400. Same reason CAPTURE.md says no plain clothes.

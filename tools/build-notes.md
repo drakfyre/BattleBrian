@@ -45,3 +45,43 @@ ninja -j3
 ```
 
 SSE is disabled automatically on ARM.
+
+## Ceres miniglog shim (COLMAP and OpenMVS)
+
+Termux's Ceres 2.2 was built with miniglog, and its CMake target puts
+`$PREFIX/include/ceres/internal/miniglog` on consumers' include path, which shadows real glog
+(COLMAP fails in `util/logging.h`: "no member named 'GLOG_ERROR' in namespace 'google'").
+Workaround: `~/src/cmake-shims/Ceres` = copy of `$PREFIX/lib/cmake/Ceres` with that one path
+removed from `INTERFACE_INCLUDE_DIRECTORIES` in CeresTargets.cmake; pass `-DCeres_DIR=$HOME/src/cmake-shims/Ceres`.
+(miniglog's classes are in the global namespace, not `google::`, so no link-time clash with glog.)
+
+## COLMAP: sys/timeb.h
+
+Bionic has no `<sys/timeb.h>` (PoissonRecon's MyMiscellany.h includes it). `~/src/compat/sys/timeb.h`
+is a tiny ftime() via gettimeofday; added only to the `colmap_poisson_recon` target in
+`src/thirdparty/PoissonRecon/CMakeLists.txt` (a global CXX flag would force a full rebuild).
+
+## OpenMVS source patches (OpenCV 5 + bionic)
+
+Termux only has OpenCV 5.1; OpenMVS 2.4.0 assumes 4.x. Patches in `~/src/openMVS`:
+- `libs/Common/Types.inl`: skip OpenMVS's own `cv::DataType<unsigned>` and
+  `DataType<uint64_t>` and the `normL2Sqr` back-ports when `CV_MAJOR_VERSION >= 5`
+  (OpenCV 5 defines them; its minor-version checks mistook 5.1 for 4.1).
+- `libs/Common/Log.cpp`: `++m_fileIn` on a `FILE*` used as a counter; bionic's FILE is
+  incomplete, so step it through `char*` instead.
+- `libs/Common/EventQueue.cpp`: `uint_t` is ambiguous with bionic's `sys/types.h`, so qualify `SEACAVE::uint_t`.
+- Ceres miniglog shim also used: `-DCeres_DIR=$HOME/src/cmake-shims/Ceres`.
+Note: uint64 Mats now use OpenCV 5's native CV_64U rather than OpenMVS's 64F mapping.
+- vcglib (`~/src/vcglib`): clang 21 rejects `Allocator<T>::template IsValidHandle(...)` (no template
+  arg list after `template`); dropped the `template` keyword (sed over `vcg/`).
+- Boost zstd: Termux's libboost_iostreams is built without zstd, but OpenMVS uses
+  `zstd_compressor`. Built Boost's own `src/zstd.cpp` (boostorg/iostreams) into
+  `~/src/compat/boost-zstd/libboost_iostreams_zstd.a` and appended it with
+  `-DCMAKE_CXX_STANDARD_LIBRARIES="$HOME/src/compat/boost-zstd/libboost_iostreams_zstd.a -lzstd"`.
+- **Texture bug in OpenMVS 2.4.0 (fixed upstream on `develop`)**: `TImage::sample()` in
+  `libs/Common/Types.inl` called `Sampler::Sample<INTERTYPE, INTERTYPE, ...>`, reading 8-bit RGB
+  pixels as float triples, so seam-leveling colors were NaN/garbage and patch interiors came out
+  black or neon. Fixed to `Sample<TYPE, INTERTYPE, ...>` like upstream. Found by checking the actual
+  texture atlas of a test reconstruction, then instrumenting the CG solve (RHS was all NaN).
+
+Patched OpenMVS tree is `~/src/openMVS` (`git diff` there shows all changes).
