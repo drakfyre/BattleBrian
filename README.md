@@ -1,0 +1,43 @@
+# BattleBrian
+
+A 2.5D fighting game (3D characters, 2D arena plane) starring Brian, Jazzy and friends,
+scanned from real life.
+
+Started 2026-12-01 on Fathom (Quest 3, Termux).
+
+## Pipeline
+
+1. **Capture** (phones). See [CAPTURE.md](CAPTURE.md). This step decides scan quality more than any software.
+2. **Sparse reconstruction**: COLMAP works out where each photo was taken (CPU only, no CUDA here).
+3. **Dense reconstruction + mesh + texture**: OpenMVS (`DensifyPointCloud` → `ReconstructMesh` →
+   `RefineMesh` → `TextureMesh`), CPU only. Expect hours per person on Fathom.
+   Wrapper: `tools/recon.sh <photos-or-video> <out-dir>`.
+4. **Cleanup** in Blender 5.2 (`~/bin/blender-gpu`): cut the floor/background, fill holes,
+   decimate to a game-friendly mesh (~20-40k tris), bake the texture onto it.
+   Faces, hands and hair usually need fixing or light stylizing.
+5. **Rigging**: a humanoid skeleton (Rigify or a simple game rig) with automatic weights, checked by hand.
+6. **Moves**:
+   - Record in VR: head + both hands from the Quest (Godot/OpenXR recorder), retargeted with IK onto the rig.
+   - Feet: puppeteer them with the controllers, or Claude keyframes them.
+   - Claude can also hand-author moves (punches, kicks, specials, idles, hit reactions).
+7. **Game**: Godot (Compatibility renderer), side-view fighter, runs on Quest and desktop/phone.
+
+## Plan B for scans
+
+Free phone apps that reconstruct in the cloud (KIRI Engine, RealityScan, Polycam) often beat a
+local CPU pipeline on people and export GLB/OBJ. If a scan from them looks better, it drops straight into
+step 4. Both tracks can run side by side.
+
+## Layout
+
+- `scans/<name>/` raw photos/videos + reconstruction output (large; not committed)
+- `characters/<name>/` cleaned, rigged game-ready models
+- `moves/` recorded and authored animations
+- `tools/` pipeline scripts
+- `docs/` notes
+
+## Tools installed on Fathom (2026-12-01)
+
+- COLMAP 4.2.1 and OpenMVS 2.4.0, built from source in `~/src` (see `tools/build-notes.md`)
+- exiftool, ffmpeg, ImageMagick, OpenCV (Python), trimesh, scipy, Pillow, CGAL, assimp
+- Blender 5.2 (already there), Godot 4.7
