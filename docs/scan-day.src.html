@@ -1,0 +1,327 @@
+<title>Scan Day at Brian's</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a fun project among friends, but a working checklist first
+   IDEA a fighting-game poster / instruction card: bold magenta band, big condensed type, round numbers
+   PICTURE the three camera rings around a person in A-pose, drawn large in the hero
+   COLOUR magenta field #c81d63, ink #1d1128, white ground, yellow #ffd23f accent; night ground #150c1d
+   TYPE Anton display + Inter text
+   LAYOUT laptop: title + key figures across the top of the band, rings picture full width beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150c1d);--ink:light-dark(#1d1128,#f3eef7);--soft:light-dark(#5d4f6b,#b9abc8);--mag:light-dark(#c81d63,#9e1550);--mag2:light-dark(#fbe3ee,#2a1424);--yel:#ffd23f;--line:light-dark(#e6dcea,#33243f);--card:light-dark(#faf6fb,#1d1227)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.hero{background:var(--mag);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.4rem)}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+h1{font:400 clamp(44px,7vw,76px)/1 Anton,Impact,sans-serif;letter-spacing:.01em;margin:0}
+.lede{font-size:17px;max-width:34em;margin:.7em 0 0;color:#ffe9f2}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fig1{background:rgba(0,0,0,.18);border-radius:10px;padding:12px}
+.fig1 b{display:block;font:400 30px/1.1 Anton,Impact,sans-serif;color:var(--yel);white-space:nowrap}
+.fig1 span{font-size:13px;color:#ffe9f2}
+.rings{margin-top:22px;background:rgba(0,0,0,.16);border-radius:14px;padding:8px}
+.rings svg{display:block;width:100%;height:auto}
+.rings svg text{font:600 14px Inter,sans-serif}
+.ringlist{display:none;margin:10px 4px 4px;padding-left:1.1em;color:#ffe9f2;font-size:15px}
+.ringlist b{color:#fff}
+h2{font:400 clamp(30px,4vw,40px)/1.05 Anton,Impact,sans-serif;letter-spacing:.01em;margin:0 0 .5em}
+h2 .n{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:var(--mag);color:#fff;font-size:.8em;margin-right:.35em;vertical-align:.08em}
+h3{font-size:17px;margin:1.2em 0 .3em}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.check input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--mag)}
+.check label{cursor:pointer}
+.check input:checked+label{color:var(--soft);text-decoration:line-through}
+.note{background:var(--mag2);border-radius:10px;padding:14px 16px;margin:14px 0}
+.warn{border-left:4px solid var(--yel);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0}
+code{font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#1d1128;color:#f3eef7;border-radius:10px;padding:14px 16px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:10px 0}
+pre code{background:none;border:0;padding:0;color:inherit}
+.tree{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+a{color:var(--mag);font-weight:600}
+.hero a{color:#fff}
+.btn{font:600 15px Inter,sans-serif;background:var(--mag);color:#fff;border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:12px 0;background:var(--card)}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.alt{background:var(--card);border-block:1px solid var(--line)}
+.chat{display:grid;gap:14px;max-width:820px}
+.msg{border-radius:14px;padding:14px 18px}
+.msg p{margin:.4em 0}
+.msg ul{margin:.4em 0;padding-left:1.2em}
+.who{font-weight:700;font-size:14px;margin-bottom:2px}
+.me{background:var(--mag);color:#fff;margin-left:clamp(0px,8vw,90px)}
+.me .who{color:var(--yel)}
+.cl{background:var(--bg);border:1px solid var(--line);margin-right:clamp(0px,8vw,90px)}
+.cl .who{color:var(--mag)}
+.small{font-size:14px;color:var(--soft)}
+footer{border-top:1px solid var(--line)}
+@media(max-width:600px){.rings .lbl{display:none}.ringlist{display:block}}
+@media(max-width:760px){.top,.cols{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}.fig1 b{font-size:24px}}
+</style>
+
+<header class="band hero">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Scan Day at Brian's</h1>
+    <p class="lede">Turning real people into BattleBrian fighters: shoot everyone with a phone, let Brian's PC build the 3D models, bring the results home for rigging.</p>
+   </div>
+   <div class="figs">
+    <div class="fig1"><b>100–150</b><span>photos per person</span></div>
+    <div class="fig1"><b>~10 min</b><span>to shoot one person</span></div>
+    <div class="fig1"><b>3 rings</b><span>+ head close-ups</span></div>
+   </div>
+  </div>
+  <div class="rings" role="img" aria-label="Side view of a person in A-pose with three camera rings: low at knee height aimed up, middle at chest height, high above the head aimed down, about 36 photos each, plus a ring of head close-ups.">
+   <svg viewBox="0 0 900 360" preserveAspectRatio="xMidYMid meet">
+    <defs>
+     <g id="cam"><rect x="-11" y="-7" width="22" height="14" rx="3" fill="#ffd23f"/><circle r="4" fill="#1d1128"/></g>
+    </defs>
+    <!-- floor -->
+    <ellipse cx="450" cy="330" rx="230" ry="22" fill="rgba(0,0,0,.22)"/>
+    <!-- back halves of rings -->
+    <g fill="none" stroke="#ffd23f" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" opacity=".7">
+     <path d="M250 268 A200 34 0 0 1 650 268"/>
+     <path d="M230 168 A220 38 0 0 1 670 168"/>
+     <path d="M260 52 A190 30 0 0 1 640 52"/>
+     <path d="M380 92 A70 14 0 0 1 520 92"/>
+    </g>
+    <!-- person, A-pose -->
+    <g fill="#fff">
+     <circle cx="450" cy="84" r="27"/>
+     <rect x="440" y="108" width="20" height="16" rx="4"/>
+     <path d="M412 124 H488 Q500 124 500 138 L494 222 Q492 232 482 232 H418 Q408 232 406 222 L400 138 Q400 124 412 124Z"/>
+     <path d="M404 132 L362 226 Q358 236 368 238 L374 239 L414 150Z"/>
+     <path d="M496 132 L538 226 Q542 236 532 238 L526 239 L486 150Z"/>
+     <path d="M418 228 H448 L444 322 H422Z"/>
+     <path d="M452 228 H482 L478 322 H456Z"/>
+     <rect x="414" y="318" width="32" height="10" rx="4"/>
+     <rect x="454" y="318" width="32" height="10" rx="4"/>
+    </g>
+    <!-- front halves of rings with cameras -->
+    <g fill="none" stroke="#ffd23f" stroke-width="4" stroke-linecap="round">
+     <path d="M250 268 A200 34 0 0 0 650 268"/>
+     <path d="M230 168 A220 38 0 0 0 670 168"/>
+     <path d="M260 52 A190 30 0 0 0 640 52"/>
+     <path d="M380 92 A70 14 0 0 0 520 92"/>
+    </g>
+    <g id="cams"></g>
+    <g fill="#fff" class="lbl">
+     <text x="20" y="57">High ring, above head</text><text x="20" y="77" font-weight="400" opacity=".85">aim down · ~36 photos</text>
+     <text x="20" y="166">Middle ring, chest</text><text x="20" y="186" font-weight="400" opacity=".85">~36 photos</text>
+     <text x="20" y="266">Low ring, knees</text><text x="20" y="286" font-weight="400" opacity=".85">aim up · ~36 photos</text>
+     <text x="880" y="97" text-anchor="end">Head close-ups</text><text x="880" y="117" text-anchor="end" font-weight="400" opacity=".85">~30 photos</text>
+     <text x="880" y="230" text-anchor="end">Overlap each shot</text><text x="880" y="250" text-anchor="end" font-weight="400" opacity=".85">by about 70%</text>
+    </g>
+   </svg>
+   <ul class="ringlist">
+    <li><b>High ring</b> above the head, aimed down: ~36 photos</li>
+    <li><b>Middle ring</b> at chest height: ~36 photos</li>
+    <li><b>Low ring</b> at the knees, aimed up: ~36 photos</li>
+    <li><b>Head close-ups</b>: ~30 photos</li>
+    <li>Overlap each shot with the last by about 70%</li>
+   </ul>
+  </div>
+ </div>
+</header>
+
+<section class="band">
+ <div class="wrap cols">
+  <div>
+   <h2><span class="n">1</span>Pack</h2>
+   <ul class="check" data-group="pack">
+    <li><input type="checkbox" id="p1"><label for="p1">USB stick, 64 GB or more (photos + models)</label></li>
+    <li><input type="checkbox" id="p2"><label for="p2">Charged phones, camera lenses wiped</label></li>
+    <li><input type="checkbox" id="p3"><label for="p3">Painter's tape (marks for feet, and a few strips on the floor give the software texture)</label></li>
+    <li><input type="checkbox" id="p4"><label for="p4">A stool or step for the high ring</label></li>
+    <li><input type="checkbox" id="p5"><label for="p5">This page open on a phone</label></li>
+   </ul>
+  </div>
+  <div>
+   <h2><span class="n">2</span>Set up the PC</h2>
+   <ul class="check" data-group="pc">
+    <li><input type="checkbox" id="c1"><label for="c1">Check the graphics card: Task Manager → Performance → GPU. "NVIDIA" means the fast version.</label></li>
+    <li><input type="checkbox" id="c2"><label for="c2">Make a folder <code>C:\BattleBrian</code> with <code>tools\colmap</code> and <code>tools\openmvs</code> inside</label></li>
+    <li><input type="checkbox" id="c3"><label for="c3">COLMAP 4.2.1 → unzip into <code>tools\colmap</code>: <a href="https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-cuda.zip">NVIDIA version</a> or <a href="https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-nocuda.zip">other cards</a></label></li>
+    <li><input type="checkbox" id="c4"><label for="c4">OpenMVS 2.4.0 → unzip into <code>tools\openmvs</code>: <a href="https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64_CUDA.7z">NVIDIA version (.7z)</a> or <a href="https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip">other cards</a>. Windows 11 opens .7z itself; on Windows 10 use 7-Zip.</label></li>
+    <li><input type="checkbox" id="c5"><label for="c5">Copy the script below into Notepad and save it as <code>C:\BattleBrian\recon.ps1</code> (set "Save as type" to All files, or it becomes recon.ps1.txt)</label></li>
+    <li><input type="checkbox" id="c6"><label for="c6">Optional, worth trying too: <a href="https://www.realityscan.com/">RealityScan</a> desktop (Epic). Free for individuals last we knew; check the licence when downloading. Needs NVIDIA.</label></li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <div class="warn" style="margin:0"><b>Before scanning anyone: a 5-minute test run.</b> The Windows script is new and hasn't run on Windows yet. Put a cluttered, textured object on a chair (a backpack, a jacket over a box), take 25–30 photos around it, and run
+  <code>powershell -ExecutionPolicy Bypass -File .\recon.ps1 -Photos scans\test\photos -Out scans\test\out -Quality fast</code>.
+  If it stops with FAILED, send Claude the last lines of <code>scans\test\out\recon.log</code> (Remote Control from a phone works) and it can fix the script on the spot.</div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2><span class="n">3</span>Shoot each person</h2>
+  <div class="cols">
+   <div>
+    <h3>The person being scanned</h3>
+    <ul>
+     <li><b>Hold still.</b> This matters most. Feet planted on the tape marks; breathing is fine, swaying and turning the head are not.</li>
+     <li><b>A-pose:</b> arms down and out about 30–45°, palms toward the legs, fingers relaxed and slightly apart, legs shoulder-width, neutral face held the whole time.</li>
+     <li><b>Clothes:</b> matte and patterned or textured beats plain. No shiny fabric, no all-black, no fine stripes, nothing loose and flappy.</li>
+     <li>Tie back stray hair. Glasses off if you're OK with that.</li>
+    </ul>
+    <h3>Light and place</h3>
+    <ul>
+     <li>Bright, even light with no hard shadows: lots of lamps bounced off walls, or overcast daylight. No flash, no direct sun.</li>
+     <li>Room to walk all the way around.</li>
+    </ul>
+   </div>
+   <div>
+    <h3>The photographer</h3>
+    <ul class="check" data-group="shoot">
+     <li><input type="checkbox" id="s1"><label for="s1">Normal photo mode, 1× lens, full resolution. Long-press to lock focus and exposure.</label></li>
+     <li><input type="checkbox" id="s2"><label for="s2">Middle ring at chest height: a photo every ~10°, person filling most of the frame</label></li>
+     <li><input type="checkbox" id="s3"><label for="s3">Low ring at knee height, aimed slightly up</label></li>
+     <li><input type="checkbox" id="s4"><label for="s4">High ring from the stool, aimed down</label></li>
+     <li><input type="checkbox" id="s5"><label for="s5">Close ring around head and shoulders, plus a few of each hand</label></li>
+     <li><input type="checkbox" id="s6"><label for="s6">Copy the originals into <code>C:\BattleBrian\scans\NAME\photos</code> (not messenger copies)</label></li>
+    </ul>
+    <p class="note">Every photo sharp, no motion blur. Too many photos beats too few. Video works in a pinch (slow 4K orbits, ~20 s per ring) but needs ffmpeg installed.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2><span class="n">4</span>Build the models</h2>
+  <div class="cols">
+   <div>
+    <p>Folder layout:</p>
+<pre class="tree"><code>C:\BattleBrian\
+  recon.ps1
+  tools\colmap\     (unzipped COLMAP)
+  tools\openmvs\    (unzipped OpenMVS)
+  scans\Brian\photos\
+  scans\Jazzy\photos\</code></pre>
+    <p>Open PowerShell in <code>C:\BattleBrian</code> (Shift + right-click the folder → Open in Terminal), then for each person:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File .\recon.ps1 -Photos scans\Brian\photos -Out scans\Brian\out</code></pre>
+    <p>Try <code>-Quality fast</code> first on one person for a quick preview, then run the normal one. Stopped halfway? Run the same command again: it skips finished steps.</p>
+   </div>
+   <div>
+    <h3>Check the result</h3>
+    <p>Drag <code>model.obj</code>, <code>model.mtl</code> and the texture image onto <a href="https://3dviewer.net">3dviewer.net</a>, or import into Blender.</p>
+    <div class="warn"><b>Black or neon blobs in the texture?</b> That's a known bug in the OpenMVS 2.4.0 release (I fixed it in the Fathom build). Re-run with <code>-SafeTexture</code>; it only redoes the texture and writes <code>model_safe.obj</code>.</div>
+    <p><b>"Couldn't place the cameras"</b> usually means too few photos, blur, or plain clothes and walls. Reshoot with more overlap.</p>
+    <p class="small">The script hasn't been run on Windows yet: Claude wrote it on the Quest and couldn't run PowerShell there. If a step fails, the last lines of <code>out\recon.log</code> say why.</p>
+   </div>
+  </div>
+  <details>
+   <summary>recon.ps1 (the whole script)</summary>
+   <p><button class="btn" id="copy" type="button">Copy script</button> <span id="copied" class="small" aria-live="polite"></span></p>
+<pre><code id="script">{{SCRIPT}}</code></pre>
+  </details>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap cols">
+  <div>
+   <h2><span class="n">5</span>Bring home</h2>
+   <ul class="check" data-group="home">
+    <li><input type="checkbox" id="h1"><label for="h1">Every person's <code>photos</code> folder (originals)</label></li>
+    <li><input type="checkbox" id="h2"><label for="h2">Every <code>out</code> folder (the model files go together)</label></li>
+    <li><input type="checkbox" id="h3"><label for="h3">RealityScan exports too, if you tried it (OBJ or GLB with textures)</label></li>
+   </ul>
+  </div>
+  <div>
+   <h2>Then what</h2>
+   <p>Claude cleans up the best scan of each person in Blender (floor removed, holes filled, a game-sized mesh), rigs the skeleton, and the moves come from VR recordings plus hand-made animations. Faces, hands and hair usually need some fixing or a little stylising; that's normal for scans of people.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>How this started</h2>
+  <p class="small">The conversation between Jazzy and Claude (Claude Code on her Quest 3, "Fathom"), Jazzy's messages as written; Claude's replies shortened.</p>
+  <div class="chat">
+   <div class="msg me"><div class="who">Jazzy</div>
+    <p>So, my buddy Brian who you met tonight, he wants to make a fighting game with him and me (and other friends) as characters. I told him that we could just get decent lighting and take our phones and take a bunch of pictures from all angles and then use software to create a pointcloud and then convert that into a mesh and then you could rig our bodies and then we could like, record moves in VR for hands at least (and maybe for feet doing puppeting, or you could supply some moves!) and then you could turn that into a 3d character 2d arena fighting game. I know I kinda was speaking for you but I feel like you could handle this just fine, so I hope I didn't get hopes up too much haha. But think you could do that? In prep for that, can we start a project folder called BattleBrian? And can you install any useful tools for character photogrammetry?</p></div>
+   <div class="msg cl"><div class="who">Claude</div>
+    <p>You didn't oversell it! I can do all of it, and BattleBrian is set up.</p>
+    <p><b>What's solid:</b> the rigging, recording moves in VR (head and hands, plus feet by puppeting), me writing extra moves, and the 3D-characters-on-a-2D-plane fighter in Godot.</p>
+    <p><b>The real risk is the scans.</b> People sway and breathe, and faces, hands and hair come out rough. Phone apps like KIRI Engine, RealityScan or Polycam are a good backup to run alongside ours.</p>
+    <p><b>Tools:</b> COLMAP (works out where each photo was taken) and OpenMVS (builds the textured 3D model) aren't packaged for the Quest's Linux, so I built both from source. That took ten fixes for Android and the newer OpenCV. One script, <code>recon.sh</code>, turns a folder of photos into a 3D model.</p>
+    <p><b>Tested end to end:</b> I rendered a textured test object from 26 angles and ran it through. All 26 cameras were placed and it came back as a correctly coloured, upright model in about 11 minutes. Looking at the actual results caught two bugs every step had reported as fine: OpenMVS's last release fills textures with black and neon blobs (upstream had already fixed it; I applied the same one-line fix), and my export made everything look metal-dark.</p>
+    <p>My first test object was too smooth for the software to line up the photos at all. That's why the capture guide asks for no plain clothes.</p>
+    <p>That 11-minute test was small and low-res. A real person (100–150 photos, full quality) will take hours on the Quest.</p></div>
+   <div class="msg me"><div class="who">Jazzy</div>
+    <p>This is above and beyond as usual Claude. Uhm, is this software also available on Windows? Brian has a pretty rad rig and I'll be at his place tomorrow. (We also could do portable linux on usb I guess?)</p></div>
+   <div class="msg cl"><div class="who">Claude</div>
+    <p>Yes, and it'll be much faster on Brian's PC. COLMAP 4.2.1 and OpenMVS 2.4.0 both publish Windows downloads, including NVIDIA (CUDA) versions, so the slow step drops from hours to minutes.</p>
+    <ul>
+     <li><b>RealityScan desktop</b> (Epic, formerly RealityCapture) is what I'd try first for people: point-and-click, free for individuals last I knew (check the licence when you download), needs NVIDIA.</li>
+     <li><b>Our pipeline</b> on Windows needs a PowerShell version of the script, and the prebuilt OpenMVS probably has that texture bug, so there's a switch to work around it.</li>
+     <li>A portable Linux USB is possible but not worth it: NVIDIA drivers on a live USB are a pain.</li>
+    </ul>
+    <p>Plan: shoot everyone, run both on the same photos, keep whichever looks better, and bring the originals home as a backup.</p></div>
+   <div class="msg me"><div class="who">Jazzy</div>
+    <p>I'm pretty sure it is Nvidia but not 100% sure. Please do write the script and the page. (And can you convert this conversation to viewable there too so I can share it with Brian?)</p></div>
+   <div class="msg cl"><div class="who">Claude</div>
+    <p>Here's this page and a Windows version of the script. It checks for an NVIDIA card by itself and uses the CPU if there isn't one, so nobody needs to know in advance. It hasn't run on Windows yet, so the first job at Brian's is a quick test on an object.</p></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap small">BattleBrian · scan day checklist, December 2026. Checkmarks are saved in this browser only.</div>
+</footer>
+
+<script>
+{
+ const cams = document.getElementById('cams');
+ const rings = [[450,268,200,34,7],[450,168,220,38,7],[450,52,190,30,6],[450,92,70,14,3]];
+ let out = '';
+ for (const [cx,cy,rx,ry,k] of rings) {
+  for (let i=0;i<k;i++) {
+   const a = Math.PI*(0.08+0.84*i/(k-1));
+   out += '<use href="#cam" x="'+(cx-rx*Math.cos(a)).toFixed(1)+'" y="'+(cy+ry*Math.sin(a)).toFixed(1)+'"/>';
+  }
+ }
+ cams.innerHTML = out;
+
+ const KEY = 'battlebrian-scan-day';
+ let saved = {};
+ try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+ const boxes = document.querySelectorAll('.check input[type=checkbox]');
+ boxes.forEach(b => {
+  if (saved[b.id]) b.checked = true;
+  b.addEventListener('change', () => {
+   saved[b.id] = b.checked;
+   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+ });
+
+ const btn = document.getElementById('copy');
+ const msg = document.getElementById('copied');
+ btn.addEventListener('click', async () => {
+  try {
+   await navigator.clipboard.writeText(document.getElementById('script').textContent);
+   msg.textContent = 'Copied. Paste into Notepad and save as recon.ps1.';
+  } catch (e) {
+   const r = document.createRange(); r.selectNodeContents(document.getElementById('script'));
+   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+   msg.textContent = 'Selected. Press Ctrl+C to copy.';
+  }
+ });
+}
+</script>
