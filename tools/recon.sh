@@ -94,6 +94,13 @@ import sys, numpy as np, trimesh
 m = trimesh.load(sys.argv[1], process=False)
 # COLMAP aligned frame is Y-down; glTF is Y-up: rotate 180 degrees about X.
 m.apply_transform(trimesh.transformations.rotation_matrix(np.pi, [1, 0, 0]))
+# trimesh writes no metallicFactor (glTF default = 1.0, fully metallic → dark) and a
+# 0.4 grey baseColorFactor. A scan is matte and its texture already has the real color.
+mat = m.visual.material.to_pbr()
+mat.metallicFactor = 0.0
+mat.roughnessFactor = 1.0
+mat.baseColorFactor = [255, 255, 255, 255]
+m.visual.material = mat
 m.export(sys.argv[2]); print("faces:", len(m.faces) if hasattr(m, "faces") else "?")
 ' scene_dense_mesh_refine_texture.ply "$out/model.glb" | tee -a "$log"
 step "DONE → $out/model.glb"
