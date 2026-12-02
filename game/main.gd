@@ -286,6 +286,7 @@ func _fighter(n: String, shirt: Color, x: float, prefix: String) -> Fighter:
 	f.display_name = n
 	f.shirt_color = shirt
 	f.prefix = prefix
+	f.glasses = n == "Brian"
 	f.position = Vector3(x, 0, 0)
 	f.facing = 1.0 if x < 0.0 else -1.0
 	add_child(f)

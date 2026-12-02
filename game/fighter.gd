@@ -17,6 +17,11 @@ var opponent: Fighter
 var prefix := "p1"
 var inputs: Array = ["kb", "pad"]   # input action prefixes this fighter reads
 var is_cpu := true
+var glasses := false
+const GL_EYE_X := 0.036
+const GL_Y := 0.178
+const GL_Z := 0.108
+const GL_ARM := 0.135
 var hp := 100.0
 var meter := 0.0                    # super meter, 0..100
 var hat_out := false
@@ -180,6 +185,8 @@ func _build() -> void:
 		head_model = head_res.instantiate()
 		head_model.rotation_degrees.y = 90.0      # scan faces +Z; fighters face +X
 		head_pivot.add_child(head_model)
+		if glasses:
+			_add_glasses()
 	else:
 		head_model = _part(head_pivot, _sphere(0.12), skin, Vector3(0, 0.16, 0))
 	for side in ["r", "l"]:
@@ -503,3 +510,56 @@ func _apply_pose(dt: float) -> void:
 		if flash > 0.0:
 			m.emission = Color(1, 1, 1)
 			m.emission_energy_multiplier = flash * 1.5
+
+## Black-rimmed glasses, in head-model space (scan: +Z = face, +Y = up, origin = neck cut).
+func _add_glasses() -> void:
+	var g := Node3D.new()
+	g.name = "Glasses"
+	head_model.add_child(g)
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = Color(0.03, 0.03, 0.035)
+	frame.roughness = 0.35
+	var lens := StandardMaterial3D.new()
+	lens.albedo_color = Color(0.75, 0.85, 1.0, 0.12)
+	lens.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lens.roughness = 0.05
+	lens.metallic_specular = 1.0
+	for sx in [-1.0, 1.0]:
+		var rim := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.0195
+		tm.outer_radius = 0.0262
+		tm.rings = 24
+		tm.ring_segments = 8
+		rim.mesh = tm
+		rim.material_override = frame
+		rim.position = Vector3(sx * GL_EYE_X, GL_Y, GL_Z)
+		rim.rotation_degrees = Vector3(90, 0, 0)
+		rim.scale = Vector3(1.3, 1.0, 0.9)      # wider than tall
+		g.add_child(rim)
+		var l := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.02
+		cm.bottom_radius = 0.02
+		cm.height = 0.002
+		l.mesh = cm
+		l.material_override = lens
+		l.position = rim.position
+		l.rotation_degrees = Vector3(90, 0, 0)
+		l.scale = Vector3(1.3, 1.0, 1.0)
+		g.add_child(l)
+		var arm := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.005, 0.007, GL_ARM)
+		arm.mesh = bm
+		arm.material_override = frame
+		arm.position = Vector3(sx * (GL_EYE_X + 0.040), GL_Y + 0.006, GL_Z - GL_ARM * 0.5)
+		arm.rotation_degrees = Vector3(0, sx * 3.0, 0)
+		g.add_child(arm)
+	var bridge := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(GL_EYE_X * 2.0 - 0.055, 0.006, 0.006)
+	bridge.mesh = bb
+	bridge.material_override = frame
+	bridge.position = Vector3(0, GL_Y + 0.008, GL_Z + 0.002)
+	g.add_child(bridge)
