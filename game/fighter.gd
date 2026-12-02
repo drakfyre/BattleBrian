@@ -18,8 +18,8 @@ var prefix := "p1"
 var inputs: Array = ["kb", "pad"]   # input action prefixes this fighter reads
 var is_cpu := true
 var glasses := false
-const GL_EYE_X := 0.036
-const GL_Y := 0.178
+const GL_EYE_X := 0.038
+const GL_Y := 0.175
 const GL_Z := 0.108
 const GL_ARM := 0.135
 var hp := 100.0
@@ -511,55 +511,89 @@ func _apply_pose(dt: float) -> void:
 			m.emission = Color(1, 1, 1)
 			m.emission_energy_multiplier = flash * 1.5
 
-## Black-rimmed glasses, in head-model space (scan: +Z = face, +Y = up, origin = neck cut).
+## Brian's real glasses: matte black, rounded-rectangle, thick top bar,
+## solid bridge, chunky arms. Head-model space (scan: +Z = face, +Y = up).
+func _rrect(w: float, h: float, r: float, cy: float, n_per_corner: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var cs := [Vector2(w / 2 - r, h / 2 - r), Vector2(-w / 2 + r, h / 2 - r), Vector2(-w / 2 + r, -h / 2 + r), Vector2(w / 2 - r, -h / 2 + r)]
+	for c in 4:
+		for i in n_per_corner + 1:
+			var a := (c + float(i) / n_per_corner) * PI * 0.5
+			pts.append(cs[c] + Vector2(cos(a), sin(a)) * r + Vector2(0, cy))
+	return pts
+
+func _frame_mesh(w: float, h: float, r: float, top: float, side: float, bot: float, depth: float) -> ArrayMesh:
+	var outer := _rrect(w, h, r, 0.0, 6)
+	var iw := w - side * 2.0
+	var ih := h - top - bot
+	var inner := _rrect(iw, ih, maxf(0.001, r - side), (bot - top) * 0.5, 6)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := outer.size()
+	var zf := depth * 0.5
+	var zb := -depth * 0.5
+	for i in n:
+		var j := (i + 1) % n
+		var o0 := outer[i]
+		var o1 := outer[j]
+		var i0 := inner[i]
+		var i1 := inner[j]
+		for q in [
+			# front face, back face, outer wall, inner wall
+			[Vector3(o0.x, o0.y, zf), Vector3(o1.x, o1.y, zf), Vector3(i1.x, i1.y, zf), Vector3(i0.x, i0.y, zf)],
+			[Vector3(o0.x, o0.y, zb), Vector3(i0.x, i0.y, zb), Vector3(i1.x, i1.y, zb), Vector3(o1.x, o1.y, zb)],
+			[Vector3(o0.x, o0.y, zb), Vector3(o1.x, o1.y, zb), Vector3(o1.x, o1.y, zf), Vector3(o0.x, o0.y, zf)],
+			[Vector3(i0.x, i0.y, zf), Vector3(i1.x, i1.y, zf), Vector3(i1.x, i1.y, zb), Vector3(i0.x, i0.y, zb)]]:
+			st.add_vertex(q[0]); st.add_vertex(q[1]); st.add_vertex(q[2])
+			st.add_vertex(q[0]); st.add_vertex(q[2]); st.add_vertex(q[3])
+	st.generate_normals()
+	return st.commit()
+
 func _add_glasses() -> void:
 	var g := Node3D.new()
 	g.name = "Glasses"
 	head_model.add_child(g)
 	var frame := StandardMaterial3D.new()
-	frame.albedo_color = Color(0.03, 0.03, 0.035)
-	frame.roughness = 0.35
+	frame.albedo_color = Color(0.025, 0.025, 0.028)
+	frame.roughness = 0.55
+	frame.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var lens := StandardMaterial3D.new()
-	lens.albedo_color = Color(0.75, 0.85, 1.0, 0.12)
+	lens.albedo_color = Color(0.75, 0.85, 1.0, 0.10)
 	lens.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	lens.roughness = 0.05
 	lens.metallic_specular = 1.0
+	var W := 0.060      # one lens frame, outside
+	var H := 0.046
+	var fm := _frame_mesh(W, H, 0.012, 0.0090, 0.0058, 0.0050, 0.007)
+	var lm := QuadMesh.new()
+	lm.size = Vector2(W - 0.008, H - 0.010)
 	for sx in [-1.0, 1.0]:
+		var c := Vector3(sx * GL_EYE_X, GL_Y, GL_Z)
 		var rim := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.0195
-		tm.outer_radius = 0.0262
-		tm.rings = 24
-		tm.ring_segments = 8
-		rim.mesh = tm
+		rim.mesh = fm
 		rim.material_override = frame
-		rim.position = Vector3(sx * GL_EYE_X, GL_Y, GL_Z)
-		rim.rotation_degrees = Vector3(90, 0, 0)
-		rim.scale = Vector3(1.3, 1.0, 0.9)      # wider than tall
+		rim.position = c
+		rim.rotation_degrees = Vector3(0, sx * 4.0, 0)   # slight wrap around the face
 		g.add_child(rim)
 		var l := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.02
-		cm.bottom_radius = 0.02
-		cm.height = 0.002
-		l.mesh = cm
+		l.mesh = lm
 		l.material_override = lens
-		l.position = rim.position
-		l.rotation_degrees = Vector3(90, 0, 0)
-		l.scale = Vector3(1.3, 1.0, 1.0)
+		l.position = c + Vector3(0, 0.0007, 0)
+		l.rotation_degrees = rim.rotation_degrees
 		g.add_child(l)
+		# chunky arm from the top outer corner back to the ear
 		var arm := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.005, 0.007, GL_ARM)
+		bm.size = Vector3(0.0045, 0.0085, GL_ARM)
 		arm.mesh = bm
 		arm.material_override = frame
-		arm.position = Vector3(sx * (GL_EYE_X + 0.040), GL_Y + 0.006, GL_Z - GL_ARM * 0.5)
+		arm.position = Vector3(sx * (GL_EYE_X + W * 0.5 + 0.004), GL_Y + H * 0.5 - 0.007, GL_Z - GL_ARM * 0.5 - 0.002)
 		arm.rotation_degrees = Vector3(0, sx * 3.0, 0)
 		g.add_child(arm)
 	var bridge := MeshInstance3D.new()
 	var bb := BoxMesh.new()
-	bb.size = Vector3(GL_EYE_X * 2.0 - 0.055, 0.006, 0.006)
+	bb.size = Vector3(GL_EYE_X * 2.0 - W + 0.004, 0.0075, 0.006)
 	bridge.mesh = bb
 	bridge.material_override = frame
-	bridge.position = Vector3(0, GL_Y + 0.008, GL_Z + 0.002)
+	bridge.position = Vector3(0, GL_Y + H * 0.5 - 0.0095, GL_Z + 0.001)
 	g.add_child(bridge)
