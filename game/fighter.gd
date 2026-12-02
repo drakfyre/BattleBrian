@@ -12,7 +12,8 @@ signal hit_landed(attacker: Fighter, defender: Fighter, dmg: float, pos: Vector3
 @export var boot_color := Color(0.20, 0.15, 0.11)
 
 var opponent: Fighter
-var prefix := "p1"         # input action prefix
+var prefix := "p1"
+var inputs: Array = ["kb", "pad"]   # input action prefixes this fighter reads
 var is_cpu := true
 var hp := 100.0
 var facing := 1.0          # +1 = facing +X
@@ -181,12 +182,15 @@ func _build() -> void:
 
 # ---------------------------------------------------------------- input
 func _player_input() -> Dictionary:
-	var d := {"move": Input.get_axis(prefix + "_left", prefix + "_right"),
-		"jump": Input.is_action_just_pressed(prefix + "_jump"),
-		"block": Input.is_action_pressed(prefix + "_block"), "attack": ""}
-	for m in ["jab", "cross", "kick", "upper", "headbutt"]:
-		if Input.is_action_just_pressed(prefix + "_" + m):
-			d.attack = m
+	var d := {"move": 0.0, "jump": false, "block": false, "attack": ""}
+	for p in inputs:
+		d.move += Input.get_axis(p + "_left", p + "_right")
+		d.jump = d.jump or Input.is_action_just_pressed(p + "_jump")
+		d.block = d.block or Input.is_action_pressed(p + "_block")
+		for m in ["jab", "cross", "kick", "upper", "headbutt"]:
+			if Input.is_action_just_pressed(p + "_" + m):
+				d.attack = m
+	d.move = clampf(d.move, -1.0, 1.0)
 	return d
 
 func _cpu_input(dt: float) -> Dictionary:

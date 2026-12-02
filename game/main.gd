@@ -10,6 +10,7 @@ var shake := 0.0
 var round_n := 1
 var round_over := 0.0
 var demo := true
+var versus := false
 var bar1: ColorRect
 var bar2: ColorRect
 var back1: ColorRect
@@ -28,6 +29,8 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	seed(int(args.get("seed", str(Time.get_ticks_usec()))))
 	_inputs()
+	for j in Input.get_connected_joypads():
+		print("controller ", j, ": ", Input.get_joy_name(j))
 	_world()
 	p1 = _fighter("Brian", Color(0.42, 0.44, 0.47), -1.3, "p1")
 	p2 = _fighter("Evil Brian", Color(0.50, 0.10, 0.13), 1.3, "p2")
@@ -57,23 +60,40 @@ func _key(action: String, keys: Array, pad_buttons: Array = []) -> void:
 		j.button_index = b
 		InputMap.action_add_event(action, j)
 
+func _axis(action: String, axis: JoyAxis, value: float) -> void:
+	var m := InputEventJoypadMotion.new()
+	m.axis = axis
+	m.axis_value = value
+	InputMap.action_add_event(action, m)
+
+# "kb_*" = keyboard, "pad_*" = any gamepad (Xbox layout). Fighters read a list
+# of these prefixes, so the pad can drive Brian, or Evil Brian in 2-player mode.
 func _inputs() -> void:
-	_key("p1_left", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
-	_key("p1_right", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
-	_key("p1_jump", [KEY_W, KEY_UP, KEY_SPACE], [JOY_BUTTON_A])
-	_key("p1_block", [KEY_S, KEY_DOWN], [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_DOWN])
-	_key("p1_jab", [KEY_J], [JOY_BUTTON_X])
-	_key("p1_cross", [KEY_K], [JOY_BUTTON_Y])
-	_key("p1_kick", [KEY_L], [JOY_BUTTON_B])
-	_key("p1_upper", [KEY_I], [JOY_BUTTON_RIGHT_SHOULDER])
-	_key("p1_headbutt", [KEY_U], [JOY_BUTTON_BACK])
-	for a in ["left", "right"]:
-		var m := InputEventJoypadMotion.new()
-		m.axis = JOY_AXIS_LEFT_X
-		m.axis_value = -1.0 if a == "left" else 1.0
-		InputMap.action_add_event("p1_" + a, m)
-	for a in ["p2_left", "p2_right", "p2_jump", "p2_block", "p2_jab", "p2_cross", "p2_kick", "p2_upper", "p2_headbutt"]:
-		_key(a, [])
+	_key("kb_left", [KEY_A, KEY_LEFT])
+	_key("kb_right", [KEY_D, KEY_RIGHT])
+	_key("kb_jump", [KEY_W, KEY_UP, KEY_SPACE])
+	_key("kb_block", [KEY_S, KEY_DOWN])
+	_key("kb_jab", [KEY_J])
+	_key("kb_cross", [KEY_K])
+	_key("kb_kick", [KEY_L])
+	_key("kb_upper", [KEY_I])
+	_key("kb_headbutt", [KEY_U])
+	_key("pad_left", [], [JOY_BUTTON_DPAD_LEFT])
+	_key("pad_right", [], [JOY_BUTTON_DPAD_RIGHT])
+	_key("pad_jump", [], [JOY_BUTTON_A, JOY_BUTTON_DPAD_UP])
+	_key("pad_block", [], [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_DOWN])
+	_key("pad_jab", [], [JOY_BUTTON_X])
+	_key("pad_cross", [], [JOY_BUTTON_Y])
+	_key("pad_kick", [], [JOY_BUTTON_B])
+	_key("pad_upper", [], [JOY_BUTTON_RIGHT_SHOULDER])
+	_key("pad_headbutt", [], [JOY_BUTTON_BACK, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK])
+	_axis("pad_left", JOY_AXIS_LEFT_X, -1.0)
+	_axis("pad_right", JOY_AXIS_LEFT_X, 1.0)
+	_axis("pad_block", JOY_AXIS_LEFT_Y, 1.0)
+	_axis("pad_block", JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_axis("pad_upper", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	InputMap.action_set_deadzone("pad_block", 0.6)
+	InputMap.action_set_deadzone("pad_upper", 0.6)
 
 func _mat(c: Color, rough := 0.8, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -206,16 +226,20 @@ func _ui() -> void:
 	banner.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 	banner.add_theme_constant_override("outline_size", 20)
 	ui.add_child(banner)
-	hint = _label("", 22, Vector2(0, 850), HORIZONTAL_ALIGNMENT_CENTER)
+	hint = _label("", 17, Vector2(0, 856), HORIZONTAL_ALIGNMENT_CENTER)
 	hint.size = Vector2(1600, 40)
 	ui.add_child(hint)
 	_update_hint()
 
 func _update_hint() -> void:
+	var kb := "KEYS: A/D move  W jump  S block  J jab  K cross  L kick  I uppercut  U BONK"
+	var pad := "PAD: stick move  A jump  LT/LB block  X jab  Y cross  B kick  RT/RB uppercut  View BONK  START 2-player"
 	if demo:
-		hint.text = "DEMO  -  press any key to play as Brian   |   A/D move   W jump   S block   J jab   K cross   L kick   I uppercut   U BRIAN BONK"
+		hint.text = "DEMO - press anything to play!     " + pad
+	elif versus:
+		hint.text = "Brian = " + kb + "     Evil Brian = controller   (START: back to CPU)"
 	else:
-		hint.text = "A/D move   W jump   S block   J jab   K cross   L kick   I uppercut   U BRIAN BONK   |   gamepad works too"
+		hint.text = pad + "     " + kb
 
 func _show_banner(text: String, secs: float) -> void:
 	banner.text = text
@@ -223,10 +247,25 @@ func _show_banner(text: String, secs: float) -> void:
 
 # ---------------------------------------------------------------- loop
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_START:
+		versus = not versus
+		demo = false
+		p1.is_cpu = false
+		p1.inputs = ["kb"] if versus else ["kb", "pad"]
+		p2.is_cpu = not versus
+		p2.inputs = ["pad"]
+		_show_banner("2 PLAYERS!\nKEYBOARD vs CONTROLLER" if versus else "1 PLAYER\nvs CPU", 1.4)
+		_update_hint()
+		_rumble(0.4, 0.4, 0.25)
+		return
 	if demo and (ev is InputEventKey or ev is InputEventJoypadButton) and ev.is_pressed():
 		demo = false
 		p1.is_cpu = false
 		_update_hint()
+
+func _rumble(weak: float, strong: float, secs: float) -> void:
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, weak, strong, secs)
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 1.0 / 30.0)
@@ -306,3 +345,11 @@ func _on_hit(_a: Fighter, d: Fighter, dmg: float, pos: Vector3, blocked: bool) -
 	shake = 0.6 if blocked else minf(1.5, 0.4 + dmg * 0.08)
 	if d.state == "ko":
 		shake = 2.0
+	# rumble whenever a human-controlled fighter is involved
+	if not demo and (not _a.is_cpu or not d.is_cpu):
+		if d.state == "ko":
+			_rumble(1.0, 1.0, 0.6)
+		elif blocked:
+			_rumble(0.3, 0.0, 0.08)
+		else:
+			_rumble(0.4 + dmg * 0.03, dmg * 0.05, 0.12 + dmg * 0.01)
