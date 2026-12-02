@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band">
  <div class="wrap">
-  <div class="warn" style="margin:0"><b>Before scanning anyone: a 5-minute test run.</b> The Windows script is new and hasn't run on Windows yet. Put a cluttered, textured object on a chair (a backpack, a jacket over a box), take 25–30 photos around it, and run
+  <div class="warn" style="margin:0"><b>Before scanning anyone: a 5-minute test run.</b> The script has run on Windows now (Brian's PC, 2026-12-01, on OpenMVS's own sample photos), but a test with your own phone photos checks the whole chain. Put a cluttered, textured object on a chair (a backpack, a jacket over a box), take 25–30 photos around it, and run
   <code>powershell -ExecutionPolicy Bypass -File .\recon.ps1 -Photos scans\test\photos -Out scans\test\out -Quality fast</code>.
   If it stops with FAILED, send Claude the last lines of <code>scans\test\out\recon.log</code> (Remote Control from a phone works) and it can fix the script on the spot.</div>
  </div>
@@ -219,9 +219,10 @@ footer{border-top:1px solid var(--line)}
    <div>
     <h3>Check the result</h3>
     <p>Drag <code>model.obj</code>, <code>model.mtl</code> and the texture image onto <a href="https://3dviewer.net">3dviewer.net</a>, or import into Blender.</p>
-    <div class="warn"><b>Black or neon blobs in the texture?</b> That's a known bug in the OpenMVS 2.4.0 release (I fixed it in the Fathom build). Re-run with <code>-SafeTexture</code>; it only redoes the texture and writes <code>model_safe.obj</code>.</div>
+    <div class="warn"><b>No black or neon blobs?</b> Good: the OpenMVS 2.4.0 release paints them when it blends colours across seams (I fixed it in the Fathom build), so the Windows script now leaves that blending off. <code>-SeamLeveling</code> turns it back on if you want to compare (writes <code>model_leveled.obj</code>).</div>
+    <p><b>RTX 50-series cards</b> (like Brian's 5070 Ti): COLMAP uses the GPU, but OpenMVS's GPU code is older than these cards, so the script notices and does the OpenMVS steps on the CPU by itself. Still quick on a fast CPU.</p>
     <p><b>"Couldn't place the cameras"</b> usually means too few photos, blur, or plain clothes and walls. Reshoot with more overlap.</p>
-    <p class="small">The script hasn't been run on Windows yet: Claude wrote it on the Quest and couldn't run PowerShell there. If a step fails, the last lines of <code>out\recon.log</code> say why.</p>
+    <p class="small">Claude wrote the script on the Quest and first ran it on Brian's PC (2026-12-01), which caught the two problems above. If a step fails, the last lines of <code>out\recon.log</code> say why.</p>
    </div>
   </div>
   <details>
@@ -244,7 +245,8 @@ footer{border-top:1px solid var(--line)}
 
   Options:
     -Quality fast|normal|high   fast = quick preview, high = full-size images (slow, lots of VRAM)
-    -SafeTexture                re-texture with seam leveling off (use if the texture has black/neon blobs)
+    -SafeTexture                write model_safe.obj with seam leveling off (that is already the default; kept for old notes)
+    -SeamLeveling               blend colours across seams (smoother, but the OpenMVS 2.4.0 release paints black/neon blobs with it)
     -Cpu                        don't use the GPU even if one is found
   A run that stops can be started again with the same command: finished steps are skipped.
 #&gt;
@@ -253,9 +255,16 @@ param(
   [Parameter(Mandatory = $true)][string]$Out,
   [ValidateSet('fast', 'normal', 'high')][string]$Quality = 'normal',
   [switch]$SafeTexture,
+  [switch]$SeamLeveling,
   [switch]$Cpu,
-  [string]$Tools = (Join-Path $PSScriptRoot 'tools')
+  [string]$Tools = ''
 )
+# Default: tools\ next to the script (checklist layout), else the repo's tools\
+# (when run as tools\windows\recon.ps1 from a BattleBrian checkout).
+if (-not $Tools) {
+  $Tools = Join-Path $PSScriptRoot 'tools'
+  if (-not (Test-Path $Tools)) { $Tools = Split-Path $PSScriptRoot -Parent }
+}
 
 $ErrorActionPreference = 'Stop'
 $started = Get-Date
@@ -286,7 +295,8 @@ function Q([string]$a) {
 }
 
 # Run a tool, wait, append its output to the log, fail on a non-zero exit code.
-function Run([string]$exe, [string[]]$argv) {
+# With -Soft it returns $false on a non-zero exit instead of stopping.
+function Run([string]$exe, [string[]]$argv, [switch]$Soft) {
   $o = Join-Path $Out '_stdout.txt'
   $e = Join-Path $Out '_stderr.txt'
   $argLine = ($argv | ForEach-Object { Q $_ }) -join ' '
@@ -298,7 +308,34 @@ function Run([string]$exe, [string[]]$argv) {
   if ($code -eq -1073741515) {
     Fail ("{0} couldn't start: a DLL is missing. Install the Microsoft Visual C++ Redistributable (x64): https://aka.ms/vs/17/release/vc_redist.x64.exe" -f (Split-Path $exe -Leaf))
   }
-  if ($null -ne $code -and $code -ne 0) { Fail ("{0} exited with code {1}" -f (Split-Path $exe -Leaf), $code) }
+  if ($null -ne $code -and $code -ne 0) {
+    if ($Soft) { return $false }
+    Fail ("{0} exited with code {1} (OpenMVS steps write their own log in the mvs folder)" -f (Split-Path $exe -Leaf), $code)
+  }
+  if ($Soft) { return $true }
+}
+
+# Newest log an OpenMVS tool wrote in the mvs folder (it logs there, not to the console).
+function MvsLogText([string]$name) {
+  $f = Get-ChildItem -Path $mvs -Filter "$name-*.log" -ErrorAction SilentlyContinue |
+       Sort-Object LastWriteTime | Select-Object -Last 1
+  if ($f) { return (Get-Content $f.FullName -Raw) } else { return '' }
+}
+
+# Run an OpenMVS tool on the GPU, or the CPU with -Cpu. The OpenMVS 2.4.0 CUDA
+# release predates RTX 50-series cards (compute 12.0) and fails on them with
+# "CUDA error ... named symbol not found"; then the step is redone on the CPU.
+function RunMVS([string]$name, [string[]]$argv) {
+  $exe = MVS $name
+  if (-not $script:mvsCpu) {
+    if (Run $exe ($argv + @('--cuda-device', '-1')) -Soft) { return }
+    if ((MvsLogText $name) -notmatch 'CUDA error') {
+      Fail "$name.exe failed (its log is in $mvs)"
+    }
+    $script:mvsCpu = $true
+    Step "OpenMVS's GPU code doesn't support this graphics card; doing the OpenMVS steps on the CPU instead"
+  }
+  Run $exe ($argv + @('--cuda-device', '-2'))
 }
 
 function Find-Exe([string]$name) {
@@ -323,6 +360,7 @@ if (-not $Cpu) {
   if ($cards -match 'NVIDIA') { $gpu = 1 }
   Step "Graphics: $cards"
 }
+$script:mvsCpu = ($gpu -eq 0)
 if ($gpu -eq 1) { Step 'Using the NVIDIA GPU' } else { Step 'Using the CPU only (this will be much slower)' }
 
 switch ($Quality) {
@@ -393,11 +431,11 @@ if (-not (Test-Path (Join-Path $mvs 'scene.mvs'))) {
 }
 if (-not (Test-Path (Join-Path $mvs 'scene_dense.mvs'))) {
   Step 'OpenMVS: dense point cloud (the slow part)'
-  Run (MVS 'DensifyPointCloud') (@((Join-Path $mvs 'scene.mvs'), '--resolution-level', "$res") + $w)
+  RunMVS 'DensifyPointCloud' (@((Join-Path $mvs 'scene.mvs'), '--resolution-level', "$res") + $w)
 }
 if (-not (Test-Path (Join-Path $mvs 'scene_dense_mesh.ply'))) {
   Step 'OpenMVS: building the mesh'
-  Run (MVS 'ReconstructMesh') (@((Join-Path $mvs 'scene_dense.mvs'), '-p', (Join-Path $mvs 'scene_dense.ply')) + $w)
+  RunMVS 'ReconstructMesh' (@((Join-Path $mvs 'scene_dense.mvs'), '-p', (Join-Path $mvs 'scene_dense.ply')) + $w)
 }
 if (-not (Test-Path (Join-Path $mvs 'scene_dense_mesh_refine.ply'))) {
   Step 'OpenMVS: refining the mesh'
@@ -405,10 +443,14 @@ if (-not (Test-Path (Join-Path $mvs 'scene_dense_mesh_refine.ply'))) {
     '-o', (Join-Path $mvs 'scene_dense_mesh_refine.mvs'), '--resolution-level', "$($res + 1)") + $w)
 }
 
-if ($SafeTexture) { $name = 'model_safe'; $level = '0' } else { $name = 'model'; $level = '1' }
+# Seam leveling is off by default: in the official OpenMVS 2.4.0 Windows build it
+# fills the texture with black blobs (seen on Brian's PC 2026-12-01; Fathom's build is patched).
+if ($SafeTexture) { $name = 'model_safe'; $level = '0' }
+elseif ($SeamLeveling) { $name = 'model_leveled'; $level = '1' }
+else { $name = 'model'; $level = '0' }
 if (-not (Test-Path (Join-Path $Out "$name.obj"))) {
   Step 'OpenMVS: texturing'
-  Run (MVS 'TextureMesh') (@((Join-Path $mvs 'scene_dense.mvs'), '-m', (Join-Path $mvs 'scene_dense_mesh_refine.ply'),
+  RunMVS 'TextureMesh' (@((Join-Path $mvs 'scene_dense.mvs'), '-m', (Join-Path $mvs 'scene_dense_mesh_refine.ply'),
     '-o', (Join-Path $Out "$name.mvs"), '--export-type', 'obj', '--resolution-level', "$res",
     '--global-seam-leveling', $level, '--local-seam-leveling', $level) + $w)
 }

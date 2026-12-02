@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band">
  <div class="wrap">
-  <div class="warn" style="margin:0"><b>Before scanning anyone: a 5-minute test run.</b> The Windows script is new and hasn't run on Windows yet. Put a cluttered, textured object on a chair (a backpack, a jacket over a box), take 25–30 photos around it, and run
+  <div class="warn" style="margin:0"><b>Before scanning anyone: a 5-minute test run.</b> The script has run on Windows now (Brian's PC, 2026-12-01, on OpenMVS's own sample photos), but a test with your own phone photos checks the whole chain. Put a cluttered, textured object on a chair (a backpack, a jacket over a box), take 25–30 photos around it, and run
   <code>powershell -ExecutionPolicy Bypass -File .\recon.ps1 -Photos scans\test\photos -Out scans\test\out -Quality fast</code>.
   If it stops with FAILED, send Claude the last lines of <code>scans\test\out\recon.log</code> (Remote Control from a phone works) and it can fix the script on the spot.</div>
  </div>
@@ -219,9 +219,10 @@ footer{border-top:1px solid var(--line)}
    <div>
     <h3>Check the result</h3>
     <p>Drag <code>model.obj</code>, <code>model.mtl</code> and the texture image onto <a href="https://3dviewer.net">3dviewer.net</a>, or import into Blender.</p>
-    <div class="warn"><b>Black or neon blobs in the texture?</b> That's a known bug in the OpenMVS 2.4.0 release (I fixed it in the Fathom build). Re-run with <code>-SafeTexture</code>; it only redoes the texture and writes <code>model_safe.obj</code>.</div>
+    <div class="warn"><b>No black or neon blobs?</b> Good: the OpenMVS 2.4.0 release paints them when it blends colours across seams (I fixed it in the Fathom build), so the Windows script now leaves that blending off. <code>-SeamLeveling</code> turns it back on if you want to compare (writes <code>model_leveled.obj</code>).</div>
+    <p><b>RTX 50-series cards</b> (like Brian's 5070 Ti): COLMAP uses the GPU, but OpenMVS's GPU code is older than these cards, so the script notices and does the OpenMVS steps on the CPU by itself. Still quick on a fast CPU.</p>
     <p><b>"Couldn't place the cameras"</b> usually means too few photos, blur, or plain clothes and walls. Reshoot with more overlap.</p>
-    <p class="small">The script hasn't been run on Windows yet: Claude wrote it on the Quest and couldn't run PowerShell there. If a step fails, the last lines of <code>out\recon.log</code> say why.</p>
+    <p class="small">Claude wrote the script on the Quest and first ran it on Brian's PC (2026-12-01), which caught the two problems above. If a step fails, the last lines of <code>out\recon.log</code> say why.</p>
    </div>
   </div>
   <details>

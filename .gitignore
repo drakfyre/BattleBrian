@@ -2,3 +2,6 @@ scans/*/
 !scans/.gitkeep
 *.keystore
 *.jks
+tools/colmap/
+tools/openmvs/
+_dl/
