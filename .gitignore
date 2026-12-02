@@ -5,3 +5,6 @@ scans/*/
 tools/colmap/
 tools/openmvs/
 _dl/
+game/.godot/
+game/assets/brian_head.glb
+game/assets/*.import
