@@ -10,3 +10,4 @@ game/assets/brian_head.glb
 game/assets/*.import
 game/assets/*
 !game/assets/.gitkeep
+build/

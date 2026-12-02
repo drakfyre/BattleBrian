@@ -313,11 +313,12 @@ func _rect(ui: CanvasLayer, pos: Vector2, size: Vector2, col: Color) -> ColorRec
 	return r
 
 func _ui() -> void:
+	var W := get_viewport().get_visible_rect().size.x
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	for f: Fighter in [p1, p2]:
 		var left: bool = f == p1
-		var x := 60.0 if left else 1600.0 - 60.0 - BAR_W
+		var x := 60.0 if left else W - 60.0 - BAR_W
 		var b := {}
 		b.hp_back = _rect(ui, Vector2(x, 30), Vector2(BAR_W, 30), Color(0.1, 0.03, 0.08, 0.85))
 		b.hp = _rect(ui, Vector2(x + 4, 34), Vector2(BAR_W - 8, 22), Color(1.0, 0.82, 0.25))
@@ -335,18 +336,20 @@ func _ui() -> void:
 		b.ready = rd
 		bars[f] = b
 	banner = _label("", 96, Vector2(0, 300), HORIZONTAL_ALIGNMENT_CENTER)
-	banner.size = Vector2(1600, 300)
+	banner.size = Vector2(W, 300)
 	banner.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 	banner.add_theme_constant_override("outline_size", 20)
 	ui.add_child(banner)
 	callout = _label("", 72, Vector2(0, 690), HORIZONTAL_ALIGNMENT_CENTER)
-	callout.size = Vector2(1600, 120)
+	callout.size = Vector2(W, 120)
 	callout.add_theme_color_override("font_color", Color(0.5, 0.95, 1.0))
 	callout.add_theme_constant_override("outline_size", 18)
 	ui.add_child(callout)
 	hint = _label("", 17, Vector2(0, 856), HORIZONTAL_ALIGNMENT_CENTER)
-	hint.size = Vector2(1600, 40)
+	hint.size = Vector2(W, 40)
 	ui.add_child(hint)
+	if DisplayServer.is_touchscreen_available() or args.has("touch"):
+		_touch_ui(ui, W)
 	_update_hint()
 
 func _update_hint() -> void:
@@ -668,3 +671,52 @@ func _update_effects(dt: float) -> void:
 			if fx.t > 0.8:
 				node.queue_free()
 				effects.erase(fx)
+
+# ---------------------------------------------------------------- touch controls (phones)
+func _circle_tex(r: int, col: Color) -> ImageTexture:
+	var img := Image.create(r * 2, r * 2, false, Image.FORMAT_RGBA8)
+	for y in r * 2:
+		for x in r * 2:
+			var d := Vector2(x - r + 0.5, y - r + 0.5).length()
+			var a := clampf(r - d, 0.0, 1.0)
+			var rim := clampf(1.0 - absf(d - (r - 4)) / 3.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, a * (col.a + rim * 0.5)))
+	return ImageTexture.create_from_image(img)
+
+func _touch_button(ui: CanvasLayer, action: String, text: String, center: Vector2, r: int, col: Color) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var b := TouchScreenButton.new()
+	b.texture_normal = _circle_tex(r, Color(col.r, col.g, col.b, 0.28))
+	b.texture_pressed = _circle_tex(r, Color(col.r, col.g, col.b, 0.65))
+	b.action = action
+	b.passby_press = true
+	b.position = center - Vector2(r, r)
+	var l := _label(text, 26 if text.length() < 4 else 20, Vector2.ZERO, HORIZONTAL_ALIGNMENT_CENTER)
+	l.size = Vector2(r * 2, r * 2)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(l)
+	ui.add_child(b)
+
+func _touch_ui(ui: CanvasLayer, W: float) -> void:
+	var dp := Color(0.9, 0.9, 1.0)
+	_touch_button(ui, "touch_left", "◀", Vector2(110, 720), 72, dp)
+	_touch_button(ui, "touch_right", "▶", Vector2(330, 720), 72, dp)
+	_touch_button(ui, "touch_jump", "▲", Vector2(220, 600), 64, dp)
+	_touch_button(ui, "touch_block", "BLOCK", Vector2(220, 830), 60, Color(0.5, 0.8, 1.0))
+	var c := Vector2(W - 330, 690)
+	_touch_button(ui, "touch_jab", "JAB", c + Vector2(-150, 40), 66, Color(0.4, 0.6, 1.0))
+	_touch_button(ui, "touch_cross", "CROSS", c + Vector2(0, -60), 66, Color(1.0, 0.85, 0.3))
+	_touch_button(ui, "touch_kick", "KICK", c + Vector2(150, 40), 66, Color(1.0, 0.35, 0.35))
+	_touch_button(ui, "touch_upper", "UPPER", c + Vector2(0, 140), 66, Color(0.4, 1.0, 0.5))
+	_touch_button(ui, "touch_hat", "HAT", c + Vector2(-150, -170), 58, Color(0.85, 0.6, 0.3))
+	_touch_button(ui, "touch_headbutt", "BONK", c + Vector2(150, -170), 58, Color(1.0, 0.5, 0.9))
+	_touch_button(ui, "touch_super", "SUPER", c + Vector2(260, -330), 62, Color(0.3, 0.95, 1.0))
+	p1.inputs = ["kb", "pad", "touch"]
+	hint.visible = false
+
+func _input(ev: InputEvent) -> void:
+	if demo and ev is InputEventScreenTouch and ev.pressed:
+		demo = false
+		p1.is_cpu = false
+		_update_hint()
