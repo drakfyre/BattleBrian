@@ -158,14 +158,42 @@ $n = @(Get-ChildItem -Path $imgs -File | Where-Object { $_.Extension -match '^\.
 Step "Using $n images from $imgs"
 if ($n -lt 20) { Fail "Only $n images. Aim for 100-150 (see the capture guide)." }
 
+# Photos from more than one lens (e.g. 1x and 0.5x) have different sizes and need
+# their own camera each in COLMAP: sort them into one subfolder per size (hard
+# links, so no extra space) and use one camera per folder.
+$camFlag = @('--ImageReader.single_camera', '1')
+Add-Type -AssemblyName System.Drawing
+$groups = Get-ChildItem -Path $imgs -File | Where-Object { $_.Extension -match '^\.(jpe?g|png)$' } | Group-Object {
+  $im = [System.Drawing.Image]::FromFile($_.FullName)
+  try { '{0}x{1}' -f $im.Width, $im.Height } finally { $im.Dispose() }
+}
+if (@($groups).Count -gt 1) {
+  Step ('Photos come from {0} cameras/lenses ({1}); giving each its own camera' -f @($groups).Count,
+        (($groups | ForEach-Object { '{0} at {1}' -f $_.Count, $_.Name }) -join ', '))
+  $byCam = Join-Path $Out 'images_by_camera'
+  foreach ($g in $groups) {
+    $d = Join-Path $byCam $g.Name
+    New-Item -ItemType Directory -Force -Path $d | Out-Null
+    foreach ($f in $g.Group) {
+      $t = Join-Path $d $f.Name
+      if (-not (Test-Path $t)) {
+        try { New-Item -ItemType HardLink -Path $t -Target $f.FullName -ErrorAction Stop | Out-Null }
+        catch { Copy-Item $f.FullName $t }
+      }
+    }
+  }
+  $imgs = $byCam
+  $camFlag = @('--ImageReader.single_camera_per_folder', '1')
+}
+
 # ---- 1. camera positions (COLMAP) ---------------------------------------------
 $db = Join-Path $Out 'colmap.db'
 $sparse = Join-Path $Out 'sparse'
 if (-not (Test-Path (Join-Path $sparse '0\cameras.bin'))) {
   Step 'COLMAP: finding features'
-  Run $colmap @('feature_extractor', '--database_path', $db, '--image_path', $imgs,
-    '--ImageReader.single_camera', '1', '--ImageReader.camera_model', 'OPENCV',
-    '--FeatureExtraction.use_gpu', "$gpu", '--FeatureExtraction.max_image_size', "$maxSize")
+  Run $colmap (@('feature_extractor', '--database_path', $db, '--image_path', $imgs) + $camFlag +
+    @('--ImageReader.camera_model', 'OPENCV',
+    '--FeatureExtraction.use_gpu', "$gpu", '--FeatureExtraction.max_image_size', "$maxSize"))
   Step 'COLMAP: matching photos'
   Run $colmap @('exhaustive_matcher', '--database_path', $db, '--FeatureMatching.use_gpu', "$gpu")
   Step 'COLMAP: placing cameras'
