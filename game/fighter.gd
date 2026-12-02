@@ -1,9 +1,11 @@
 extends Node3D
 class_name Fighter
 ## A procedural BattleBrian fighter: scanned head on a simple jointed body,
-## pose-blended animation, a handful of moves, and a simple CPU brain.
+## pose-blended animation, moves, hat throw, super meter, and a CPU brain.
 
 signal hit_landed(attacker: Fighter, defender: Fighter, dmg: float, pos: Vector3, blocked: bool)
+signal hat_thrown(thrower: Fighter, from: Vector3)
+signal super_started(f: Fighter)
 
 @export var display_name := "Brian"
 @export var shirt_color := Color(0.42, 0.44, 0.47)
@@ -16,18 +18,21 @@ var prefix := "p1"
 var inputs: Array = ["kb", "pad"]   # input action prefixes this fighter reads
 var is_cpu := true
 var hp := 100.0
-var facing := 1.0          # +1 = facing +X
+var meter := 0.0                    # super meter, 0..100
+var hat_out := false
+var facing := 1.0                   # +1 = facing +X
 var vel := Vector3.ZERO
 var on_ground := true
 
-var state := "idle"        # idle, block, attack, hit, ko
+var state := "idle"                 # idle, block, attack, hit, ko, cine
 var state_t := 0.0
 var stun := 0.0
 var move: Dictionary = {}
 var move_name := ""
 var phase := 0
 var phase_t := 0.0
-var has_hit := false
+var hit_phase := -1
+var spawned := false
 var hitstop := 0.0
 var flash := 0.0
 var t := 0.0
@@ -44,6 +49,7 @@ var body: Node3D
 var hips: Node3D
 var torso: Node3D
 var head_pivot: Node3D
+var head_model: Node3D
 var sh := {}
 var el := {}
 var hipj := {}
@@ -63,24 +69,43 @@ const KO := {"torso": -10.0, "head": -30.0, "sh_r": 160.0, "el_r": 10.0, "sh_l":
 	"hip_r": 10.0, "kn_r": -5.0, "hip_l": 25.0, "kn_l": -20.0, "fall": 90.0, "crouch": 0.0}
 const AIR := {"hip_r": 45.0, "kn_r": -80.0, "hip_l": 70.0, "kn_l": -100.0}
 const VICTORY := {"torso": -8.0, "head": -12.0, "sh_r": 175.0, "el_r": 20.0, "sh_l": 40.0, "el_l": 120.0}
+const FLEX := {"torso": -8.0, "head": 0.0, "sh_r": 95.0, "el_r": 150.0, "sh_l": 95.0, "el_l": 150.0,
+	"hip_r": -18.0, "kn_r": -20.0, "hip_l": 18.0, "kn_l": -20.0, "crouch": 0.12}
 
-# phases: [duration, pose]; "active" = index of the phase that can hit
+# phases: [duration, pose]; "hits" = phases that can hit (one hit each);
+# "spawn" = phase that throws the hat; "step" = forward speed while attacking
 const MOVES := {
 	"jab": {"phases": [[0.06, {"sh_l": 70.0, "el_l": 60.0, "torso": 12.0}],
 			[0.09, {"sh_l": 93.0, "el_l": 0.0, "torso": 17.0}], [0.15, {}]],
-		"active": 1, "reach": 0.95, "dmg": 4.0, "knock": 1.4, "limb": "fist_l", "name": "Jab"},
+		"hits": [1], "reach": 0.95, "dmg": 4.0, "knock": 1.4, "limb": "fist_l"},
 	"cross": {"phases": [[0.10, {"sh_r": 15.0, "el_r": 125.0, "torso": -6.0}],
 			[0.10, {"sh_r": 96.0, "el_r": 0.0, "torso": 30.0, "hip_r": -28.0}], [0.22, {}]],
-		"active": 1, "reach": 1.02, "dmg": 9.0, "knock": 2.6, "limb": "fist_r", "name": "Cross"},
+		"hits": [1], "reach": 1.02, "dmg": 9.0, "knock": 2.6, "limb": "fist_r"},
 	"upper": {"phases": [[0.15, {"crouch": 0.22, "sh_r": -15.0, "el_r": 100.0, "torso": 18.0, "kn_r": -45.0, "kn_l": -45.0, "hip_r": 10.0, "hip_l": 30.0}],
 			[0.12, {"crouch": -0.06, "sh_r": 168.0, "el_r": 40.0, "torso": -14.0, "head": -18.0}], [0.32, {}]],
-		"active": 1, "reach": 0.85, "dmg": 14.0, "knock": 1.5, "launch": 4.2, "limb": "fist_r", "name": "Uppercut"},
+		"hits": [1], "reach": 0.85, "dmg": 14.0, "knock": 1.5, "launch": 4.2, "limb": "fist_r"},
 	"kick": {"phases": [[0.14, {"hip_r": 75.0, "kn_r": -115.0, "torso": -10.0, "sh_r": 25.0, "el_r": 90.0}],
 			[0.12, {"hip_r": 98.0, "kn_r": -4.0, "torso": -24.0, "hip_l": -8.0}], [0.26, {}]],
-		"active": 1, "reach": 1.28, "dmg": 11.0, "knock": 3.4, "limb": "foot_r", "name": "Kick"},
+		"hits": [1], "reach": 1.28, "dmg": 11.0, "knock": 3.4, "limb": "foot_r"},
 	"headbutt": {"phases": [[0.20, {"torso": -28.0, "head": -22.0, "sh_r": 10.0, "el_r": 60.0, "sh_l": 10.0, "el_l": 60.0}],
 			[0.10, {"torso": 48.0, "head": 30.0, "sh_r": -30.0, "el_r": 20.0, "sh_l": -30.0, "el_l": 20.0, "crouch": 0.12}], [0.34, {}]],
-		"active": 1, "reach": 0.8, "dmg": 16.0, "knock": 3.8, "limb": "head", "name": "BRIAN BONK"},
+		"hits": [1], "reach": 0.8, "dmg": 16.0, "knock": 3.8, "limb": "head"},
+	"hat": {"phases": [[0.16, {"sh_r": 178.0, "el_r": 135.0, "torso": -6.0, "head": 8.0}],
+			[0.10, {"sh_r": 88.0, "el_r": 0.0, "torso": 26.0, "hip_r": -20.0}], [0.24, {}]],
+		"hits": [], "spawn": 1, "reach": 0.0, "dmg": 0.0, "knock": 0.0, "limb": "fist_r"},
+	"super": {"phases": [
+			[0.10, {"crouch": 0.15, "torso": 20.0}],
+			[0.06, {"sh_r": 96.0, "el_r": 0.0, "torso": 22.0}], [0.05, {"sh_r": 40.0, "el_r": 110.0}],
+			[0.06, {"sh_l": 96.0, "el_l": 0.0, "torso": 16.0}], [0.05, {"sh_l": 50.0, "el_l": 110.0}],
+			[0.06, {"sh_r": 96.0, "el_r": 0.0, "torso": 22.0}], [0.05, {"sh_r": 40.0, "el_r": 110.0}],
+			[0.06, {"sh_l": 96.0, "el_l": 0.0, "torso": 16.0}], [0.05, {"sh_l": 50.0, "el_l": 110.0}],
+			[0.06, {"sh_r": 100.0, "el_r": 0.0, "torso": 24.0}], [0.05, {"sh_r": 40.0, "el_r": 110.0}],
+			[0.06, {"sh_l": 100.0, "el_l": 0.0, "torso": 18.0}],
+			[0.22, {"torso": -32.0, "head": -26.0, "sh_r": 0.0, "el_r": 60.0, "sh_l": 0.0, "el_l": 60.0}],
+			[0.12, {"torso": 52.0, "head": 34.0, "sh_r": -35.0, "el_r": 20.0, "sh_l": -35.0, "el_l": 20.0, "crouch": 0.14}],
+			[0.45, {}]],
+		"hits": [1, 3, 5, 7, 9, 11, 13], "reach": 1.05, "dmg": 3.5, "knock": 0.5, "step": 1.6,
+		"final": 13, "final_dmg": 18.0, "final_knock": 4.5, "final_launch": 5.5, "limb": "fist_r"},
 }
 
 func _ready() -> void:
@@ -152,11 +177,11 @@ func _build() -> void:
 	head_pivot = _pivot(torso, Vector3(0.0, 0.53, 0))
 	var head_res := load("res://assets/brian_head.glb")
 	if head_res:
-		var h: Node3D = head_res.instantiate()
-		h.rotation_degrees.y = 90.0      # scan faces +Z; fighters face +X
-		head_pivot.add_child(h)
+		head_model = head_res.instantiate()
+		head_model.rotation_degrees.y = 90.0      # scan faces +Z; fighters face +X
+		head_pivot.add_child(head_model)
 	else:
-		_part(head_pivot, _sphere(0.12), skin, Vector3(0, 0.16, 0))
+		head_model = _part(head_pivot, _sphere(0.12), skin, Vector3(0, 0.16, 0))
 	for side in ["r", "l"]:
 		var z := 0.31 if side == "r" else -0.31
 		var s := _pivot(torso, Vector3(0, 0.47, z))
@@ -177,8 +202,14 @@ func _build() -> void:
 		hipj[side] = hp_
 		kn[side] = k
 		foot[side] = b
-	for mi in find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+## A point on one eye of the scanned head, in world space (for the super glint).
+func eye_world() -> Vector3:
+	# head-model space (scan): +Z = face, +Y = up, X = sideways; origin = neck cut
+	return head_model.global_transform * Vector3(-0.036, 0.178, 0.10)
+
+func head_world() -> Vector3:
+	return head_pivot.global_position + Vector3(0, 0.17, 0)
 
 # ---------------------------------------------------------------- input
 func _player_input() -> Dictionary:
@@ -187,7 +218,7 @@ func _player_input() -> Dictionary:
 		d.move += Input.get_axis(p + "_left", p + "_right")
 		d.jump = d.jump or Input.is_action_just_pressed(p + "_jump")
 		d.block = d.block or Input.is_action_pressed(p + "_block")
-		for m in ["jab", "cross", "kick", "upper", "headbutt"]:
+		for m in ["jab", "cross", "kick", "upper", "headbutt", "hat", "super"]:
 			if Input.is_action_just_pressed(p + "_" + m):
 				d.attack = m
 	d.move = clampf(d.move, -1.0, 1.0)
@@ -203,14 +234,18 @@ func _cpu_input(dt: float) -> Dictionary:
 		ai_jump = false
 		ai_move = 0.0
 		var r := randf()
-		if opponent.state == "ko":
-			ai_move = 0.0
+		if opponent.state in ["ko", "cine"]:
+			pass
+		elif meter >= 100.0 and dist < 1.3 and r < 0.6:
+			ai_attack = "super"
 		elif opponent.state == "attack" and dist < 1.4 and r < 0.4:
 			ai_block = true
 			ai_t = 0.45
+		elif dist > 2.2 and not hat_out and r < 0.35:
+			ai_attack = "hat"
 		elif dist > 1.1:
 			ai_move = facing
-			if r < 0.08:
+			if r < 0.1:
 				ai_jump = true
 		elif r < 0.12:
 			ai_move = -facing
@@ -243,36 +278,57 @@ func tick(dt: float) -> void:
 				_set_state("idle")
 		"attack":
 			if on_ground:
-				vel.x = move_toward(vel.x, 0.0, 12.0 * dt)
+				vel.x = float(move.get("step", 0.0)) * facing if move.has("step") else move_toward(vel.x, 0.0, 12.0 * dt)
 			phase_t += dt
 			var phases: Array = move.phases
-			if phase == int(move.active) and not has_hit:
+			if phase in move.hits and hit_phase != phase:
 				_try_hit()
+			if move.has("spawn") and phase == int(move.spawn) and not spawned:
+				spawned = true
+				hat_out = true
+				hat_thrown.emit(self, (fist["r"] as Node3D).global_position)
 			if phase_t >= float(phases[phase][0]):
 				phase_t = 0.0
 				phase += 1
 				if phase >= phases.size():
 					_set_state("idle")
 		_:
-			if inp.attack != "":
-				_start_attack(inp.attack)
+			var a: String = inp.attack
+			if a == "super" and meter < 100.0:
+				a = ""
+			if a == "hat" and hat_out:
+				a = ""
+			if a == "super" and on_ground:
+				meter = 0.0
+				vel = Vector3.ZERO
+				_set_state("cine")
+				super_started.emit(self)
+				return
+			elif a != "" and a != "super":
+				_start_attack(a)
 			elif inp.block and on_ground:
 				_set_state("block")
 				vel.x = 0.0
 			else:
 				if state == "block":
 					_set_state("idle")
-				if inp.jump and on_ground:
-					vel.y = 5.6
-					on_ground = false
 				if on_ground:
 					vel.x = float(inp.move) * 2.6
-				else:
-					vel.x = move_toward(vel.x, float(inp.move) * 2.6, 6.0 * dt)
+					if inp.jump:
+						# Street Fighter jump: the arc (up / forward / back) is set at take-off
+						vel.y = 6.4
+						vel.x = float(inp.move) * 2.9
+						on_ground = false
+				# no steering in the air
 
-	# physics
+	_physics(dt)
+	if flash > 0.0:
+		flash = maxf(0.0, flash - dt * 6.0)
+	_apply_pose(dt)
+
+func _physics(dt: float) -> void:
 	if not on_ground:
-		vel.y -= 16.0 * dt
+		vel.y -= 18.0 * dt
 	position += vel * dt
 	if position.y <= 0.0:
 		position.y = 0.0
@@ -291,9 +347,9 @@ func tick(dt: float) -> void:
 		facing = 1.0 if gap >= 0.0 else -1.0
 	rotation.y = 0.0 if facing > 0.0 else PI
 
-	if flash > 0.0:
-		flash = maxf(0.0, flash - dt * 6.0)
-	_apply_pose(dt)
+## Called by main after the super cinematic.
+func begin_super() -> void:
+	_start_attack("super")
 
 func _set_state(s: String) -> void:
 	state = s
@@ -304,15 +360,19 @@ func _start_attack(m: String) -> void:
 	move_name = m
 	phase = 0
 	phase_t = 0.0
-	has_hit = false
+	hit_phase = -1
+	spawned = false
 	_set_state("attack")
 
 func _limb_pos() -> Vector3:
-	match str(move.limb):
+	var limb := str(move.limb)
+	if move_name == "super":
+		limb = "head" if phase == int(move.final) else ("fist_r" if phase % 4 == 1 else "fist_l")
+	match limb:
 		"fist_l": return (fist["l"] as Node3D).global_position
 		"fist_r": return (fist["r"] as Node3D).global_position
 		"foot_r": return (foot["r"] as Node3D).global_position
-		_: return head_pivot.global_position + Vector3(0, 0.15, 0)
+		_: return head_world()
 
 func _try_hit() -> void:
 	var o := opponent
@@ -321,20 +381,34 @@ func _try_hit() -> void:
 	var d := (o.position.x - position.x) * facing
 	if d <= 0.0 or d > float(move.reach) + 0.15 or absf(o.position.y - position.y) > 0.9:
 		return
-	has_hit = true
-	var blocked := o.state == "block" and o.facing == -facing
+	hit_phase = phase
 	var dmg := float(move.dmg)
+	var knock := float(move.knock)
+	var launch := float(move.get("launch", 0.0))
+	if move.has("final") and phase == int(move.final):
+		dmg = float(move.final_dmg)
+		knock = float(move.final_knock)
+		launch = float(move.final_launch)
+	var blocked := o.state == "block" and o.facing == -facing and move_name != "super"
 	var pos := _limb_pos()
 	pos.z = 0.35
 	if blocked:
 		o.hp -= dmg * 0.15
-		o.vel.x = float(move.knock) * 0.45 * facing
+		o.vel.x = knock * 0.45 * facing
 		o.flash = 0.4
+		gain(2.0)
+		o.gain(3.0)
 	else:
-		o.take_hit(dmg, float(move.knock) * facing, float(move.get("launch", 0.0)))
+		o.take_hit(dmg, knock * facing, launch)
+		if move_name != "super":
+			gain(dmg * 1.1)
+			o.gain(dmg * 0.6)
 	hitstop = 0.07 if not blocked else 0.04
 	o.hitstop = hitstop
 	hit_landed.emit(self, o, dmg, pos, blocked)
+
+func gain(x: float) -> void:
+	meter = minf(100.0, meter + x)
 
 func take_hit(dmg: float, knock: float, launch: float) -> void:
 	hp = maxf(0.0, hp - dmg)
@@ -368,6 +442,10 @@ func _target() -> Dictionary:
 	if state == "ko":
 		tg.merge(KO, true)
 		speed = 7.0
+	elif state == "cine":
+		tg.merge(FLEX, true)
+		tg.crouch = 0.12 + sin(t * 30.0) * 0.008
+		speed = 10.0
 	elif state == "hit":
 		tg.merge(HIT, true)
 		speed = 22.0
@@ -377,7 +455,10 @@ func _target() -> Dictionary:
 	elif state == "attack":
 		var phases: Array = move.phases
 		tg.merge(phases[mini(phase, phases.size() - 1)][1], true)
-		speed = 34.0 if phase <= int(move.active) else 12.0
+		speed = 34.0 if phase <= phases.size() - 2 else 12.0
+		if not on_ground and move_name in ["kick", "jab", "cross"]:
+			tg.kn_l = -100.0
+			tg.hip_l = 60.0
 	elif opponent and opponent.state == "ko":
 		tg.merge(VICTORY, true)
 		tg.crouch = 0.03 + absf(sin(t * 6.0)) * 0.06
@@ -398,6 +479,10 @@ func _target() -> Dictionary:
 			tg.torso = 8.0 + sin(t * 4.0) * 2.0
 	blend = speed
 	return tg
+
+func pose_only(dt: float) -> void:
+	t += dt
+	_apply_pose(dt)
 
 func _apply_pose(dt: float) -> void:
 	var tg := _target()
